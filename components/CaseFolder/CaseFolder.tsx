@@ -350,15 +350,29 @@ export default function CaseFolder(props: Props) {
       ease: "power2.in",
       onComplete: () => {
         const F = folder.getBoundingClientRect();
+        // Fly only the part of the folder that's on screen. A long folder read
+        // halfway down would otherwise be lifted at its full length (thousands
+        // of px, mostly off screen) and swung round its far-away top corner.
+        const vh = window.innerHeight;
+        let top = Math.max(F.top, 0);
+        let bottom = Math.min(F.bottom, vh);
+        if (bottom - top < vh * 0.35) {
+          // reading below the folder (desk, footer): take its last stretch
+          bottom = F.bottom;
+          top = Math.max(F.top, bottom - vh * 0.6);
+        }
+        const cut = top - F.top;
         gsap.set(inner, { height: inner.offsetHeight });
         freezeContents();
         gsap.set(q("[data-folder-inner]"), { overflow: "hidden" });
+        // the paper stays exactly where it was seen inside the slice
+        if (cut > 0) gsap.set(q("[data-sheet-wrap]"), { y: -cut });
         gsap.set(folder, {
           position: "fixed",
           left: F.left,
-          top: F.top,
+          top,
           width: F.width,
-          height: F.height,
+          height: bottom - top,
           zIndex: 60,
           transformOrigin: "0 0",
         });
@@ -368,7 +382,7 @@ export default function CaseFolder(props: Props) {
         // folder lands. Its tabs stay on: they line up with the drawer's row.
         gsap
           .timeline({ defaults: { duration: DUR, ease: EASE }, onComplete: go })
-          .to(folder, { x: T.left - F.left, y: T.top + T.height - F.top, rotation: -90, width: T.height, height: T.width }, 0)
+          .to(folder, { x: T.left - F.left, y: T.top + T.height - top, rotation: -90, width: T.height, height: T.width }, 0)
           .to(cover, { rotateY: 0 }, 0)
           .to(
             chars,
